@@ -290,7 +290,7 @@ impl WebDav {
     }
 
     async fn ensure_backup_dir(client: &reqwest_dav::Client) -> Result<()> {
-        if client.list(BACKUP_DIR, Depth::Number(1)).await.is_ok() {
+        if client.list(BACKUP_DIR, Depth::Number(0)).await.is_ok() {
             return Ok(());
         }
 
