@@ -52,7 +52,7 @@ import {
   swrKeys,
 } from "@/services/swr";
 import { useVergeStore } from "@/stores";
-import { getErrorMessage } from "@/utils";
+import { getErrorMessage, getWebdavErrorMessage } from "@/utils";
 import { OS } from "@/utils/get-system";
 
 import { useNotice } from "../base/notifies";
@@ -216,7 +216,7 @@ const SettingVerge = ({ onError }: Props) => {
       notice(
         "error",
         t("messages.backup.webdavConnectionFailed", {
-          error: getErrorMessage(e),
+          error: getWebdavErrorMessage(e),
         }),
         3000,
       );
@@ -264,7 +264,7 @@ const SettingVerge = ({ onError }: Props) => {
     } catch (e: unknown) {
       notice(
         "error",
-        t("messages.backup.failed", { error: getErrorMessage(e) }),
+        t("messages.backup.failed", { error: getWebdavErrorMessage(e) }),
         3000,
       );
     } finally {
@@ -280,7 +280,7 @@ const SettingVerge = ({ onError }: Props) => {
     } catch (e: unknown) {
       notice(
         "error",
-        t("messages.backup.failed", { error: getErrorMessage(e) }),
+        t("messages.backup.failed", { error: getWebdavErrorMessage(e) }),
         3000,
       );
     } finally {

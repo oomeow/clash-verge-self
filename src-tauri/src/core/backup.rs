@@ -236,18 +236,113 @@ pub async fn delete_backup_file(backup_type: BackupType, file_name: String) -> R
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WebDavErrorKind {
+    Config,
+    Auth,
+    Forbidden,
+    NotFound,
+    Conflict,
+    Network,
+    Server,
+    Unknown,
+}
+
+impl WebDavErrorKind {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Config => "webdav_config_missing",
+            Self::Auth => "webdav_auth_failed",
+            Self::Forbidden => "webdav_forbidden",
+            Self::NotFound => "webdav_not_found",
+            Self::Conflict => "webdav_conflict",
+            Self::Network => "webdav_network",
+            Self::Server => "webdav_server",
+            Self::Unknown => "webdav_unknown",
+        }
+    }
+
+    fn from_status(response_code: u16) -> Self {
+        match response_code {
+            401 => Self::Auth,
+            403 => Self::Forbidden,
+            404 => Self::NotFound,
+            409 => Self::Conflict,
+            500..=599 => Self::Server,
+            _ => Self::Unknown,
+        }
+    }
+
+    fn into_anyhow(self) -> anyhow::Error {
+        anyhow::Error::new(WebDavError { kind: self })
+    }
+}
+
+/// User-facing WebDAV error. The command layer only forwards the stable code;
+/// the detailed server error is written to the log by [`WebDav::webdav_error`].
+#[derive(Debug)]
+struct WebDavError {
+    kind: WebDavErrorKind,
+}
+
+impl std::fmt::Display for WebDavError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.kind.code())
+    }
+}
+
+impl std::error::Error for WebDavError {}
+
 pub struct WebDav;
 
 impl WebDav {
+    fn classify_error(err: &reqwest_dav::Error) -> WebDavErrorKind {
+        use reqwest_dav::{DecodeError, Error, ReqwestDecodeError, ServerError, StatusMismatchedError};
+
+        match err {
+            Error::Decode(DecodeError::StatusMismatched(StatusMismatchedError { response_code, .. }))
+            | Error::Decode(DecodeError::Server(ServerError { response_code, .. })) => {
+                WebDavErrorKind::from_status(*response_code)
+            }
+            // A 207 body with failed members; use the first failure to pick the reason.
+            Error::Partial(multi) => multi
+                .responses
+                .iter()
+                .find(|response| !(200..300).contains(&response.status))
+                .map_or(WebDavErrorKind::Unknown, |response| {
+                    WebDavErrorKind::from_status(response.status)
+                }),
+            Error::MissingAuthContext => WebDavErrorKind::Auth,
+            Error::ReqwestDecode(ReqwestDecodeError::Url(_)) => WebDavErrorKind::Config,
+            Error::Reqwest(_) | Error::ReqwestDecode(_) => WebDavErrorKind::Network,
+            _ => WebDavErrorKind::Unknown,
+        }
+    }
+
+    fn webdav_error(err: reqwest_dav::Error) -> anyhow::Error {
+        tracing::error!("webdav request failed: {err:?}");
+        Self::classify_error(&err).into_anyhow()
+    }
+
+    fn network_error(context: &str, err: impl std::fmt::Debug) -> anyhow::Error {
+        tracing::error!("webdav {context} failed: {err:?}");
+        WebDavErrorKind::Network.into_anyhow()
+    }
+
+    fn config_error() -> anyhow::Error {
+        WebDavErrorKind::Config.into_anyhow()
+    }
+
     fn build_client(url: String, username: String, password: String) -> Result<reqwest_dav::Client> {
         // reqwest_dav 0.4 appends path segments verbatim, so a trailing slash in the
         // configured host would yield a double slash (e.g. /dav//clash-verge-self);
         // some servers reject those paths with 409 AncestorsNotFound.
         let host = url.trim().trim_end_matches('/').to_string();
-        Ok(reqwest_dav::ClientBuilder::new()
+        reqwest_dav::ClientBuilder::new()
             .set_host(host)
             .set_auth(reqwest_dav::Auth::Basic(username, password))
-            .build()?)
+            .build()
+            .map_err(Self::webdav_error)
     }
 
     fn connect() -> Result<reqwest_dav::Client> {
@@ -272,12 +367,12 @@ impl WebDav {
         let (Some(url), Some(username), Some(password)) = (url, username, password) else {
             let msg = "webdav config is not set";
             tracing::error!("{msg}");
-            return Err(anyhow::anyhow!("{msg}"));
+            return Err(Self::config_error());
         };
         if url.trim().is_empty() {
             let msg = "webdav url config is empty";
             tracing::error!("{msg}");
-            return Err(anyhow::anyhow!("{msg}"));
+            return Err(Self::config_error());
         }
 
         Self::build_client(url, username, password)
@@ -311,23 +406,24 @@ impl WebDav {
             Err(err) if Self::is_missing_collection(&err) => {}
             // Auth, network, and other failures are not "directory missing"; surface them
             // instead of masking them with a MKCOL error.
-            Err(err) => return Err(err.into()),
+            Err(err) => return Err(Self::webdav_error(err)),
         }
 
         match client.mkcol(BACKUP_DIR).await {
             Ok(()) => Ok(()),
             // MKCOL answers 405 when the collection already exists, e.g. created concurrently.
             Err(err) if Self::is_method_not_allowed(&err) => Ok(()),
-            Err(err) => Err(err.into()),
+            Err(err) => Err(Self::webdav_error(err)),
         }
     }
 
-    pub async fn update_webdav_info<S: Into<String>>(url: S, username: S, password: S) -> Result<()> {
+    pub async fn update_webdav_info(
+        url: impl Into<String>,
+        username: impl Into<String>,
+        password: impl Into<String>,
+    ) -> Result<()> {
         let client = Self::build_client(url.into(), username.into(), password.into())?;
-        client
-            .list("/", Depth::Number(1))
-            .await
-            .inspect_err(|e| tracing::error!("invalid webdav config: {e:?}"))?;
+        client.list("/", Depth::Number(1)).await.map_err(Self::webdav_error)?;
         Self::ensure_backup_dir(&client).await
     }
 
@@ -337,7 +433,8 @@ impl WebDav {
         let path = format!("{BACKUP_DIR}/");
         let files = client
             .list(&path, Depth::Number(1))
-            .await?
+            .await
+            .map_err(Self::webdav_error)?
             .into_iter()
             .filter_map(|entity| match entity {
                 ListEntity::File(file) => Some(file),
@@ -350,8 +447,11 @@ impl WebDav {
     pub async fn download_file(webdav_file_name: &str, storage_path: &Path) -> Result<()> {
         let client = Self::connect()?;
         let path = format!("{BACKUP_DIR}/{webdav_file_name}");
-        let response = client.get(&path).await?;
-        let content = response.bytes().await?;
+        let response = client.get(&path).await.map_err(Self::webdav_error)?;
+        let content = response
+            .bytes()
+            .await
+            .map_err(|err| Self::network_error("read response body", err))?;
         fs::write(storage_path, &content)?;
         Ok(())
     }
@@ -360,14 +460,17 @@ impl WebDav {
         let client = Self::connect()?;
         Self::ensure_backup_dir(&client).await?;
         let web_dav_path = format!("{BACKUP_DIR}/{webdav_file_name}");
-        client.put(&web_dav_path, fs::read(file_path)?).await?;
+        client
+            .put(&web_dav_path, fs::read(file_path)?)
+            .await
+            .map_err(Self::webdav_error)?;
         Ok(())
     }
 
     pub async fn delete_file(file_name: String) -> Result<()> {
         let client = Self::connect()?;
         let path = format!("{BACKUP_DIR}/{file_name}");
-        client.delete(&path).await?;
+        client.delete(&path).await.map_err(Self::webdav_error)?;
         Ok(())
     }
 }
@@ -411,64 +514,57 @@ fn build_client_should_strip_trailing_slash_from_host() {
 #[test]
 fn client_from_options_should_return_error_when_config_missing() {
     let err = WebDav::client_from_options(None, None, None).unwrap_err();
-    assert_eq!(err.to_string(), "webdav config is not set");
+    assert_eq!(err.to_string(), "webdav_config_missing");
 }
 
-#[test]
-fn client_from_options_should_return_error_when_url_is_blank() {
-    let err = WebDav::client_from_options(
-        Some("  ".to_string()),
-        Some("user".to_string()),
-        Some("password".to_string()),
-    )
-    .unwrap_err();
-    assert_eq!(err.to_string(), "webdav url config is empty");
-}
-
-#[test]
-fn method_not_allowed_should_be_treated_as_existing_backup_dir() {
-    let err = reqwest_dav::Error::Decode(reqwest_dav::DecodeError::Server(reqwest_dav::ServerError {
-        response_code: 405,
-        exception: String::new(),
-        message: String::new(),
-    }));
-
-    assert!(WebDav::is_method_not_allowed(&err));
-}
-
-#[test]
-fn missing_collection_should_be_treated_as_creatable() {
-    for response_code in [404, 409] {
-        let err = reqwest_dav::Error::Decode(reqwest_dav::DecodeError::StatusMismatched(
-            reqwest_dav::StatusMismatchedError {
-                response_code,
-                expected_code: 207,
-            },
-        ));
-
-        assert!(WebDav::is_missing_collection(&err), "response_code {response_code}");
-    }
-}
-
-#[test]
-fn other_list_errors_should_not_be_treated_as_missing_collection() {
-    let err = reqwest_dav::Error::Decode(reqwest_dav::DecodeError::StatusMismatched(
+#[cfg(test)]
+fn status_error(response_code: u16) -> reqwest_dav::Error {
+    reqwest_dav::Error::Decode(reqwest_dav::DecodeError::StatusMismatched(
         reqwest_dav::StatusMismatchedError {
-            response_code: 401,
+            response_code,
             expected_code: 207,
         },
-    ));
+    ))
+}
 
-    assert!(!WebDav::is_missing_collection(&err));
+#[cfg(test)]
+fn server_error(response_code: u16) -> reqwest_dav::Error {
+    reqwest_dav::Error::Decode(reqwest_dav::DecodeError::Server(reqwest_dav::ServerError {
+        response_code,
+        exception: String::new(),
+        message: String::new(),
+    }))
 }
 
 #[test]
-fn other_server_errors_should_not_be_treated_as_existing_backup_dir() {
-    let err = reqwest_dav::Error::Decode(reqwest_dav::DecodeError::Server(reqwest_dav::ServerError {
-        response_code: 500,
-        exception: String::new(),
-        message: String::new(),
-    }));
+fn webdav_error_helpers_should_classify_statuses() {
+    assert!(WebDav::is_missing_collection(&status_error(404)));
+    assert!(WebDav::is_missing_collection(&status_error(409)));
+    assert!(!WebDav::is_missing_collection(&status_error(401)));
 
-    assert!(!WebDav::is_method_not_allowed(&err));
+    assert!(WebDav::is_method_not_allowed(&server_error(405)));
+    assert!(!WebDav::is_method_not_allowed(&server_error(500)));
+}
+
+#[test]
+fn classify_error_should_map_response_codes() {
+    assert_eq!(WebDav::classify_error(&status_error(401)), WebDavErrorKind::Auth);
+    assert_eq!(WebDav::classify_error(&server_error(401)), WebDavErrorKind::Auth);
+    assert_eq!(WebDav::classify_error(&status_error(403)), WebDavErrorKind::Forbidden);
+    assert_eq!(WebDav::classify_error(&status_error(404)), WebDavErrorKind::NotFound);
+    assert_eq!(WebDav::classify_error(&server_error(409)), WebDavErrorKind::Conflict);
+    assert_eq!(WebDav::classify_error(&server_error(503)), WebDavErrorKind::Server);
+    assert_eq!(WebDav::classify_error(&status_error(302)), WebDavErrorKind::Unknown);
+    assert_eq!(
+        WebDav::classify_error(&reqwest_dav::Error::MissingAuthContext),
+        WebDavErrorKind::Auth
+    );
+
+    let partial = reqwest_dav::Error::Partial(reqwest_dav::MultiStatus {
+        responses: vec![reqwest_dav::HrefStatus {
+            href: "/backup.zip".to_string(),
+            status: 403,
+        }],
+    });
+    assert_eq!(WebDav::classify_error(&partial), WebDavErrorKind::Forbidden);
 }

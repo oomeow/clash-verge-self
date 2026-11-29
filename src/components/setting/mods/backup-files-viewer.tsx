@@ -22,9 +22,11 @@ import {
   deleteBackup,
   listBackup,
 } from "@/services/cmds";
-import { getErrorMessage, sleep } from "@/utils";
+import { getWebdavErrorMessage, sleep } from "@/utils";
 
 dayjs.extend(customParseFormat);
+
+const BACKUP_TIME_PATTERN = /\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}/;
 
 type BackupFileItem = IBackupFile & {
   platform: string;
@@ -66,23 +68,19 @@ export const BackupFilesViewer = forwardRef<BackupFilesViewerRef>(
       setSource(nextSource);
       const files = await listBackup(nextSource);
       const backupFiles = files
-        .map((file): BackupFileItem | null => {
-          const platform = file.filename.split("-")[0];
-          const type =
-            file.filename.split("-")[1] === "profiles" ? "profiles" : "all";
-          const fileBackupTimeStr = file.filename.match(
-            /\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}/,
-          );
-          if (!fileBackupTimeStr) return null;
-          const backupTime = dayjs(fileBackupTimeStr[0], "YYYY-MM-DD_HH-mm-ss");
-          return {
-            ...file,
-            platform,
-            type,
-            backupTime,
-          } as BackupFileItem;
+        .flatMap((file): BackupFileItem[] => {
+          const backupTimeStr = file.filename.match(BACKUP_TIME_PATTERN)?.[0];
+          if (!backupTimeStr) return [];
+          const [platform, maybeType] = file.filename.split("-");
+          return [
+            {
+              ...file,
+              platform,
+              type: maybeType === "profiles" ? "profiles" : "all",
+              backupTime: dayjs(backupTimeStr, "YYYY-MM-DD_HH-mm-ss"),
+            },
+          ];
         })
-        .filter((file): file is BackupFileItem => Boolean(file))
         .sort((a, b) => (a.backupTime.isAfter(b.backupTime) ? -1 : 1));
       setBackupFiles(backupFiles);
     };
@@ -96,7 +94,9 @@ export const BackupFilesViewer = forwardRef<BackupFilesViewerRef>(
       } catch (e: unknown) {
         notice(
           "error",
-          t("messages.backup.deleteFailed", { error: getErrorMessage(e) }),
+          t("messages.backup.deleteFailed", {
+            error: getWebdavErrorMessage(e),
+          }),
         );
       } finally {
         setDeletingFile("");
@@ -110,8 +110,13 @@ export const BackupFilesViewer = forwardRef<BackupFilesViewerRef>(
         await sleep(1000);
         setApplyingFile("");
         notice("success", t("messages.backup.applySuccess"));
-      } catch (_ignore) {
-        notice("error", t("messages.backup.applyFailed"));
+      } catch (e: unknown) {
+        notice(
+          "error",
+          t("messages.backup.applyFailed", {
+            error: getWebdavErrorMessage(e),
+          }),
+        );
         setApplyingFile("");
       }
     });

@@ -1,4 +1,5 @@
 import { type ClassValue, clsx } from "clsx";
+import { t } from "i18next";
 import { twMerge } from "tailwind-merge";
 
 export function sleep(ms: number) {
@@ -28,4 +29,14 @@ export function findAndHighlightElement(elementId: string, retry = 10) {
 
 export function getErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+// Backend sends stable codes like "webdav_auth_failed"; show a localized reason
+// instead of the raw response details, which are written to the log.
+export function getWebdavErrorMessage(err: unknown): string {
+  const message = getErrorMessage(err);
+  if (!message.startsWith("webdav_")) return message;
+  return t(`messages.backup.webdavErrors.${message}`, {
+    defaultValue: t("messages.backup.webdavErrors.webdav_unknown"),
+  });
 }

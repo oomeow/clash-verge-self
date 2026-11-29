@@ -651,6 +651,16 @@
       "breakingChangeError": "此版本为重大更新，不支持应用内更新，请卸载后手动下载安装"
     },
     "backup": {
+      "webdavErrors": {
+        "webdav_config_missing": "WebDAV 配置不完整，请填写地址、用户名和密码",
+        "webdav_auth_failed": "WebDAV 认证失败，请检查用户名和密码",
+        "webdav_forbidden": "WebDAV 账号没有执行该操作的权限",
+        "webdav_not_found": "WebDAV 路径不存在，请检查地址",
+        "webdav_conflict": "WebDAV 服务器拒绝该操作（路径冲突）",
+        "webdav_network": "无法连接 WebDAV 服务器，请检查网络和地址",
+        "webdav_server": "WebDAV 服务器内部错误，请稍后重试",
+        "webdav_unknown": "WebDAV 操作失败，详情请查看日志"
+      },
       "webdavConnectionFailed": "WebDav 连接失败, {{error}}",
       "success": "备份成功",
       "failed": "备份失败, {{error}}",
