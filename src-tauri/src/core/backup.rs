@@ -19,7 +19,7 @@ use crate::{config::Config, utils::dirs};
 #[cfg(not(feature = "verge-dev"))]
 const BACKUP_DIR: &str = "clash-verge-self";
 #[cfg(feature = "verge-dev")]
-const BACKUP_DIR: &str = "clash-verge-self-dev";
+const BACKUP_DIR: &str = "clash-verge-self-dev-test";
 
 const TIME_FORMAT_PATTERN: &str = "%Y-%m-%d_%H-%M-%S";
 
@@ -311,10 +311,12 @@ impl WebDav {
         Self::ensure_backup_dir(&client).await
     }
 
-    pub async fn list_file_by_path(path: &str) -> Result<Vec<ListFile>> {
+    pub async fn list_file() -> Result<Vec<ListFile>> {
         let client = Self::connect()?;
+        Self::ensure_backup_dir(&client).await?;
+        let path = format!("{BACKUP_DIR}/");
         let files = client
-            .list(path, reqwest_dav::Depth::Number(1))
+            .list(&path, Depth::Number(1))
             .await?
             .into_iter()
             .filter_map(|entity| match entity {
@@ -322,12 +324,6 @@ impl WebDav {
                 _ => None,
             })
             .collect();
-        Ok(files)
-    }
-
-    pub async fn list_file() -> Result<Vec<ListFile>> {
-        let path = format!("{BACKUP_DIR}/");
-        let files = Self::list_file_by_path(&path).await?;
         Ok(files)
     }
 
