@@ -225,7 +225,7 @@ pub fn run() -> Result<()> {
             // backup
             cmds::backup::create_backup,
             cmds::backup::apply_backup_and_reload,
-            cmds::backup::update_webdav_info,
+            cmds::backup::test_webdav_connection,
             cmds::backup::list_backup,
             cmds::backup::delete_backup,
             // mihomo version manager

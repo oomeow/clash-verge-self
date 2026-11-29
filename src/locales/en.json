@@ -651,6 +651,16 @@
       "breakingChangeError": "This version is a major update and does not support in-app updates. Please uninstall it and manually download and install the new version"
     },
     "backup": {
+      "webdavErrors": {
+        "webdav_config_missing": "WebDAV is not fully configured. Please set the URL, username, and password.",
+        "webdav_auth_failed": "WebDAV authentication failed. Check the username and password.",
+        "webdav_forbidden": "The WebDAV account does not have permission for this operation.",
+        "webdav_not_found": "The WebDAV path was not found. Check the URL.",
+        "webdav_conflict": "The WebDAV server rejected the operation due to a path conflict.",
+        "webdav_network": "Could not reach the WebDAV server. Check the network and URL.",
+        "webdav_server": "The WebDAV server returned an internal error. Try again later.",
+        "webdav_unknown": "WebDAV operation failed. See the logs for details."
+      },
       "webdavConnectionFailed": "WebDav Connection Failed, {{error}}",
       "success": "Backup Successful",
       "failed": "Backup Failed, {{error}}",
