@@ -279,11 +279,27 @@ impl WebDav {
         Self::build_client(url, username, password)
     }
 
+    fn is_method_not_allowed(err: &reqwest_dav::Error) -> bool {
+        matches!(
+            err,
+            reqwest_dav::Error::Decode(reqwest_dav::DecodeError::Server(reqwest_dav::ServerError {
+                response_code: 405,
+                ..
+            }))
+        )
+    }
+
     async fn ensure_backup_dir(client: &reqwest_dav::Client) -> Result<()> {
-        if client.list(BACKUP_DIR, Depth::Number(1)).await.is_err() {
-            client.mkcol(BACKUP_DIR).await?;
+        if client.list(BACKUP_DIR, Depth::Number(1)).await.is_ok() {
+            return Ok(());
         }
-        Ok(())
+
+        match client.mkcol(BACKUP_DIR).await {
+            Ok(()) => Ok(()),
+            // MKCOL answers 405 when the collection already exists, e.g. created concurrently.
+            Err(err) if Self::is_method_not_allowed(&err) => Ok(()),
+            Err(err) => Err(err.into()),
+        }
     }
 
     pub async fn update_webdav_info<S: Into<String>>(url: S, username: S, password: S) -> Result<()> {
@@ -379,4 +395,26 @@ fn client_from_options_should_return_error_when_url_is_blank() {
     )
     .unwrap_err();
     assert_eq!(err.to_string(), "webdav url config is empty");
+}
+
+#[test]
+fn method_not_allowed_should_be_treated_as_existing_backup_dir() {
+    let err = reqwest_dav::Error::Decode(reqwest_dav::DecodeError::Server(reqwest_dav::ServerError {
+        response_code: 405,
+        exception: String::new(),
+        message: String::new(),
+    }));
+
+    assert!(WebDav::is_method_not_allowed(&err));
+}
+
+#[test]
+fn other_server_errors_should_not_be_treated_as_existing_backup_dir() {
+    let err = reqwest_dav::Error::Decode(reqwest_dav::DecodeError::Server(reqwest_dav::ServerError {
+        response_code: 500,
+        exception: String::new(),
+        message: String::new(),
+    }));
+
+    assert!(!WebDav::is_method_not_allowed(&err));
 }
