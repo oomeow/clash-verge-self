@@ -240,8 +240,12 @@ pub struct WebDav;
 
 impl WebDav {
     fn build_client(url: String, username: String, password: String) -> Result<reqwest_dav::Client> {
+        // reqwest_dav 0.4 appends path segments verbatim, so a trailing slash in the
+        // configured host would yield a double slash (e.g. /dav//clash-verge-self);
+        // some servers reject those paths with 409 AncestorsNotFound.
+        let host = url.trim().trim_end_matches('/').to_string();
         Ok(reqwest_dav::ClientBuilder::new()
-            .set_host(url)
+            .set_host(host)
             .set_auth(reqwest_dav::Auth::Basic(username, password))
             .build()?)
     }
@@ -374,6 +378,18 @@ async fn test_webdav() -> Result<()> {
         println!("file: {file:?}");
     }
     Ok(())
+}
+
+#[test]
+fn build_client_should_strip_trailing_slash_from_host() {
+    let client = WebDav::build_client(
+        "https://dav.example.com/dav/".to_string(),
+        "user".to_string(),
+        "password".to_string(),
+    )
+    .unwrap();
+
+    assert_eq!(client.host, "https://dav.example.com/dav");
 }
 
 #[test]
