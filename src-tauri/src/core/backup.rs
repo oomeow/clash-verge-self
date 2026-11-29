@@ -336,7 +336,7 @@ impl WebDav {
             .map_err(Self::webdav_error)
     }
 
-    fn connect() -> Result<reqwest_dav::Client> {
+    fn client_from_config() -> Result<reqwest_dav::Client> {
         let (url, username, password) = {
             let verge = Config::verge();
             let verge = verge.latest();
@@ -387,7 +387,7 @@ impl WebDav {
         }
     }
 
-    pub async fn update_webdav_info(
+    pub async fn test_webdav_connection(
         url: impl Into<String>,
         username: impl Into<String>,
         password: impl Into<String>,
@@ -398,7 +398,7 @@ impl WebDav {
     }
 
     pub async fn list_file() -> Result<Vec<ListFile>> {
-        let client = Self::connect()?;
+        let client = Self::client_from_config()?;
         Self::ensure_backup_dir(&client).await?;
         let path = format!("{BACKUP_DIR}/");
         let files = client
@@ -415,7 +415,7 @@ impl WebDav {
     }
 
     pub async fn download_file(webdav_file_name: &str, storage_path: &Path) -> Result<()> {
-        let client = Self::connect()?;
+        let client = Self::client_from_config()?;
         let path = format!("{BACKUP_DIR}/{webdav_file_name}");
         let response = client.get(&path).await.map_err(Self::webdav_error)?;
         let content = response.bytes().await.map_err(|err| {
@@ -427,7 +427,7 @@ impl WebDav {
     }
 
     pub async fn upload_file(file_path: &Path, webdav_file_name: &str) -> Result<()> {
-        let client = Self::connect()?;
+        let client = Self::client_from_config()?;
         Self::ensure_backup_dir(&client).await?;
         let web_dav_path = format!("{BACKUP_DIR}/{webdav_file_name}");
         client
@@ -438,7 +438,7 @@ impl WebDav {
     }
 
     pub async fn delete_file(file_name: String) -> Result<()> {
-        let client = Self::connect()?;
+        let client = Self::client_from_config()?;
         let path = format!("{BACKUP_DIR}/{file_name}");
         client.delete(&path).await.map_err(Self::webdav_error)?;
         Ok(())

@@ -43,7 +43,7 @@ import {
   openCoreDir,
   openDevTools,
   openLogsDir,
-  updateWebDavInfo,
+  testWebDavConnection,
 } from "@/services/cmds";
 import {
   checkUpdateNow,
@@ -206,7 +206,7 @@ const SettingVerge = ({ onError }: Props) => {
           webdav_username: data.username,
           webdav_password: data.password,
         });
-        await updateWebDavInfo(data.url, data.username, data.password);
+        await testWebDavConnection(data.url, data.username, data.password);
       } else {
         setLoadingBackupFiles(true);
         await backupFilesRef.current?.getAllBackupFiles("webdav");

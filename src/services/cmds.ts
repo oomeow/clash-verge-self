@@ -338,12 +338,12 @@ export async function downloadIconCache(url: string, name: string) {
 }
 
 // web dav
-export async function updateWebDavInfo(
+export async function testWebDavConnection(
   url: string,
   username: string,
   password: string,
 ) {
-  return invoke<void>("update_webdav_info", { url, username, password });
+  return invoke<void>("test_webdav_connection", { url, username, password });
 }
 
 export type BackupType = "local" | "webdav";
