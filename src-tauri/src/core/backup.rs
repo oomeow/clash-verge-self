@@ -293,9 +293,25 @@ impl WebDav {
         )
     }
 
+    fn is_missing_collection(err: &reqwest_dav::Error) -> bool {
+        matches!(
+            err,
+            reqwest_dav::Error::Decode(reqwest_dav::DecodeError::StatusMismatched(
+                reqwest_dav::StatusMismatchedError {
+                    response_code: 404 | 409,
+                    ..
+                }
+            ))
+        )
+    }
+
     async fn ensure_backup_dir(client: &reqwest_dav::Client) -> Result<()> {
-        if client.list(BACKUP_DIR, Depth::Number(0)).await.is_ok() {
-            return Ok(());
+        match client.list(BACKUP_DIR, Depth::Number(0)).await {
+            Ok(_) => return Ok(()),
+            Err(err) if Self::is_missing_collection(&err) => {}
+            // Auth, network, and other failures are not "directory missing"; surface them
+            // instead of masking them with a MKCOL error.
+            Err(err) => return Err(err.into()),
         }
 
         match client.mkcol(BACKUP_DIR).await {
@@ -418,6 +434,32 @@ fn method_not_allowed_should_be_treated_as_existing_backup_dir() {
     }));
 
     assert!(WebDav::is_method_not_allowed(&err));
+}
+
+#[test]
+fn missing_collection_should_be_treated_as_creatable() {
+    for response_code in [404, 409] {
+        let err = reqwest_dav::Error::Decode(reqwest_dav::DecodeError::StatusMismatched(
+            reqwest_dav::StatusMismatchedError {
+                response_code,
+                expected_code: 207,
+            },
+        ));
+
+        assert!(WebDav::is_missing_collection(&err), "response_code {response_code}");
+    }
+}
+
+#[test]
+fn other_list_errors_should_not_be_treated_as_missing_collection() {
+    let err = reqwest_dav::Error::Decode(reqwest_dav::DecodeError::StatusMismatched(
+        reqwest_dav::StatusMismatchedError {
+            response_code: 401,
+            expected_code: 207,
+        },
+    ));
+
+    assert!(!WebDav::is_missing_collection(&err));
 }
 
 #[test]
