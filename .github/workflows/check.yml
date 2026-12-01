@@ -97,7 +97,7 @@ jobs:
 
       - name: Install Binstall
         if: matrix.os == 'ubuntu-22.04' && matrix.target != 'x86_64-unknown-linux-gnu'
-        uses: cargo-bins/cargo-binstall@11de20feb250629c733cffdd9e0c08f9c044bdb9 # main
+        uses: cargo-bins/cargo-binstall@a5d0b69e574a70d9a59f112cf7368a56239f4440 # main
 
       - name: Install Cross
         if: matrix.os == 'ubuntu-22.04' && matrix.target != 'x86_64-unknown-linux-gnu'
