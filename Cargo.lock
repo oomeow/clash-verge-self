@@ -1043,7 +1043,7 @@ dependencies = [
  "users",
  "uuid",
  "warp",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zip 9.9.0",
 ]
 
@@ -7190,7 +7190,7 @@ dependencies = [
  "tokio-tungstenite",
  "ts-rs",
  "uuid",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
