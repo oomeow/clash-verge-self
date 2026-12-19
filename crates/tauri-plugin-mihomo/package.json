@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@rollup/plugin-typescript": "12.4.0",
-    "rollup": "4.68.8",
+    "rollup": "4.71.1",
     "typescript": "6.0.3",
     "tslib": "2.9.1"
   }
