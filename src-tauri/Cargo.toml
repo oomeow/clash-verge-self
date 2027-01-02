@@ -84,7 +84,7 @@ console-subscriber = { version = "0.5.0", optional = true }
 [target.'cfg(windows)'.dependencies]
 runas = "=1.2"
 deelevate = "0.2"
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",
 ] }
