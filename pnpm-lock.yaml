@@ -406,8 +406,8 @@ importers:
         specifier: 9.1.0
         version: 9.1.0
       meta-json-schema:
-        specifier: 1.19.34
-        version: 1.19.34
+        specifier: 1.19.35
+        version: 1.19.35
       node-fetch:
         specifier: 3.3.2
         version: 3.3.2
@@ -3197,8 +3197,8 @@ packages:
     resolution: {integrity: sha512-pxQJQzB6djGPXh08dacEloMFopsOqGVRKFPYvPOt9XDZ1HasbgDZA74CJGreSU4G3Ak7EFJGoiH2auq+yXISgA==}
     engines: {node: '>=18'}
 
-  meta-json-schema@1.19.34:
-    resolution: {integrity: sha512-qHxS3TXS2b+Ac4V75uFyuAj7e3vhO1S8AoTyUzU8riC7lOhR7vSoD5lx+FwVKZX157nKr+C4lnnkWTqHyFh+6g==}
+  meta-json-schema@1.19.35:
+    resolution: {integrity: sha512-FT2PkpuQ1jROAp8VjHo3rUnjNlIb3Uvu6JnDPtqDZ+ZP8bVP8PmuWSBfx5b9Fm9/8y4XNND239DRPLTJ4Ilt0g==}
     engines: {node: '>=22.12.0', pnpm: '>=10'}
 
   micromark-core-commonmark@2.0.4:
@@ -6994,7 +6994,7 @@ snapshots:
 
   meow@13.2.0: {}
 
-  meta-json-schema@1.19.34: {}
+  meta-json-schema@1.19.35: {}
 
   micromark-core-commonmark@2.0.4:
     dependencies:
