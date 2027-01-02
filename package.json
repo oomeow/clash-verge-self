@@ -91,7 +91,7 @@
     "@types/sortablejs": "1.15.9",
     "@vitejs/plugin-legacy": "8.2.5",
     "@vitejs/plugin-react": "6.3.1",
-    "adm-zip": "0.6.1",
+    "adm-zip": "0.7.2",
     "clsx": "2.1.1",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
