@@ -256,7 +256,7 @@ importers:
         version: 2.14.1
       '@uiw/react-markdown-preview':
         specifier: ^5.2.0
-        version: 5.2.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 5.2.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ahooks:
         specifier: ^3.9.7
         version: 3.11.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2357,8 +2357,8 @@ packages:
   '@uiw/copy-to-clipboard@1.0.21':
     resolution: {integrity: sha512-apdzZJyJC/IEj21N22ry1H022pgpSA+FwNKxmvOGQ9rUMdyRbHf1nZq2UwqnfGOuTr7iOKLzNgWsCJtAwyAZpw==}
 
-  '@uiw/react-markdown-preview@5.2.1':
-    resolution: {integrity: sha512-JjvcHveT6glhlJYJx1XGBZij6wkw+VwREV6Z6m/GpsjPPdLjF1x8nlPBSB/ATyUF4lD7C8ttMkCqVH9N9XMgEA==}
+  '@uiw/react-markdown-preview@5.2.2':
+    resolution: {integrity: sha512-bbaDOVlux4iM+jCOXKGAd9MVsZBOAhIXHl4J4qnaF+lz2zRC9OtNBUeulBS5hTkWAfQWIpRuCUTQ8OKCxTFPAw==}
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
@@ -6015,7 +6015,7 @@ snapshots:
 
   '@uiw/copy-to-clipboard@1.0.21': {}
 
-  '@uiw/react-markdown-preview@5.2.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@uiw/react-markdown-preview@5.2.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@babel/runtime': 7.29.17
       '@uiw/copy-to-clipboard': 1.0.21
